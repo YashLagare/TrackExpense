@@ -1,4 +1,5 @@
 import expenseModel from "../models/expenseModel.js";
+import incomeModel from "../models/incomeModel.js";
 import getDateRange from "../utils/dateFilter.js";
 import XLSX from 'xlsx';
 
@@ -14,10 +15,43 @@ export async function addExpense(req, res) {
                 message: "All fields are required"
             });
         }
+
+        const expenseAmount = Number(amount);
+        if (!Number.isFinite(expenseAmount) || expenseAmount <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Amount must be greater than 0"
+            });
+        }
+
+        const [incomeTotals, expenseTotals] = await Promise.all([
+            incomeModel.aggregate([
+                { $match: { userId } },
+                { $group: { _id: null, total: { $sum: "$amount" } } }
+            ]),
+            expenseModel.aggregate([
+                { $match: { userId } },
+                { $group: { _id: null, total: { $sum: "$amount" } } }
+            ])
+        ]);
+        const totalIncome = incomeTotals[0]?.total || 0;
+        const totalExpense = expenseTotals[0]?.total || 0;
+        const availableBalance = Math.max(totalIncome - totalExpense, 0);
+
+        if (Math.round(expenseAmount * 100) > Math.round(availableBalance * 100)) {
+            return res.status(400).json({
+                success: false,
+                message: `Insufficient balance. Available balance: ₹${availableBalance.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                })}.`
+            });
+        }
+
         const newExpense = new expenseModel({
             userId,
             description,
-            amount,
+            amount: expenseAmount,
             category,
             date: new Date(date)
         });

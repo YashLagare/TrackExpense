@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { modalStyles } from "../assets/dummyStyles";
 import { X } from "lucide-react";
+import { toast } from "react-toastify";
 
 const AddTransactionModal = ({
   showModal,
@@ -80,10 +81,11 @@ const AddTransactionModal = ({
     try {
       await handleAddTransaction();
     } catch (error) {
-      setFormError(
+      const message =
         error?.response?.data?.message ||
-          "Unable to save this transaction. Please try again.",
-      );
+        "Unable to save this transaction. Please try again.";
+      setFormError(message);
+      toast.error(message);
     }
   };
 
