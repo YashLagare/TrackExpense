@@ -555,13 +555,16 @@ const Dashboard = () => {
 
         <div className={dashboardStyles.pieChartHeight}>
           <ResponsiveContainer width="100%" height="100%">
-            <PieChart className={chartStyles.pieChart}>
+            <PieChart
+              className={chartStyles.pieChart}
+              margin={{ top: 24, right: 40, bottom: 24, left: 40 }}
+            >
               <Pie
                 data={financialOverviewData}
                 cx="50%"
                 cy="50%"
-                innerRadius={70}
-                outerRadius={110}
+                innerRadius={58}
+                outerRadius={92}
                 paddingAngle={2}
                 dataKey="value"
                 label={({ name, percent }) =>
