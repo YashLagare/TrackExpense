@@ -4,7 +4,7 @@ import Modal from "react-modal";
 import { Eye, EyeOff, Lock, User, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { toast, ToastContainer } from "react-toastify";
+import { toast } from "react-toastify";
 
 const BASE_URL = `${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api`;
 
@@ -13,9 +13,15 @@ Modal.setAppElement("#root");
 const PasswordInput = memo(
   ({ name, label, value, error, showField, onToggle, onChange, disabled }) => (
     <div>
-      <label className={profileStyles.passwordLabel}>{label}</label>
+      <label
+        htmlFor={`password-${name}`}
+        className={profileStyles.passwordLabel}
+      >
+        {label}
+      </label>
       <div className={profileStyles.passwordContainer}>
         <input
+          id={`password-${name}`}
           type={showField ? "text" : "password"}
           name={name}
           value={value}
@@ -25,8 +31,8 @@ const PasswordInput = memo(
           }`}
           placeholder={`Enter ${label.toLowerCase()}`}
           disabled={disabled}
-          // Add key prop to help React identify the input
-          key={`password-input-${name}`}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `password-${name}-error` : undefined}
         />
         <button
           type="button"
@@ -41,14 +47,18 @@ const PasswordInput = memo(
           )}
         </button>
       </div>
-      {error && <p className={profileStyles.errorText}>{error}</p>}
+      {error && (
+        <p id={`password-${name}-error`} className={profileStyles.errorText}>
+          {error}
+        </p>
+      )}
     </div>
   ),
 );
 
 PasswordInput.displayName = "PasswordInput";
 
-const Profile = ({onUpdateProfile, onLogout }) => {
+const Profile = ({ onUpdateProfile, onLogout }) => {
   const navigate = useNavigate();
   const [user, setUser] = useState({
     name: "",
@@ -69,6 +79,9 @@ const Profile = ({onUpdateProfile, onLogout }) => {
     confirm: false,
   });
   const [passwordErrors, setPasswordErrors] = useState({});
+  const [passwordFormError, setPasswordFormError] = useState("");
+  const [profileErrors, setProfileErrors] = useState({});
+  const [profileFormError, setProfileFormError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const getAuthToken = useCallback(() => localStorage.getItem("token"), []);
@@ -126,13 +139,15 @@ const Profile = ({onUpdateProfile, onLogout }) => {
   const handleInputChange = useCallback((e) => {
     const { name, value } = e.target;
     setTempUser((prev) => ({ ...prev, [name]: value }));
+    setProfileErrors((prev) => ({ ...prev, [name]: "" }));
+    setProfileFormError("");
   }, []);
 
   const handlePasswordChange = useCallback((e) => {
     const { name, value } = e.target;
     setPasswordData((prev) => ({ ...prev, [name]: value }));
-    // Clear error for this field when user starts typing
     setPasswordErrors((prev) => ({ ...prev, [name]: "" }));
+    setPasswordFormError("");
   }, []);
 
   // Password visibility toggle
@@ -141,25 +156,50 @@ const Profile = ({onUpdateProfile, onLogout }) => {
   }, []);
 
   // save profile
-// save profile
-  const handleSaveProfile = async () => {
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    const errors = {};
+    if (!tempUser.name?.trim()) errors.name = "Name is required";
+    if (!tempUser.email?.trim()) {
+      errors.email = "Email is required";
+    } else if (!/\S+@\S+\.\S+/.test(tempUser.email.trim())) {
+      errors.email = "Email is invalid";
+    }
+    setProfileErrors(errors);
+    setProfileFormError("");
+    if (Object.keys(errors).length > 0) return;
+
     try {
-      const data = await handleApiRequest("put", "/user/profile", tempUser);
+      const data = await handleApiRequest("put", "/user/profile", {
+        name: tempUser.name.trim(),
+        email: tempUser.email.trim(),
+      });
       if (data) {
         const updatedUser = data.user || data;
         setUser(updatedUser);
         setTempUser(updatedUser);
         setEditMode(false);
+        setProfileErrors({});
         onUpdateProfile?.(updatedUser);
         toast.success("Profile updated successfully!");
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to update profile");
+      const message =
+        err.response?.data?.message || "Failed to update profile";
+      if (/email|already in use/i.test(message)) {
+        setProfileErrors({ email: message });
+      } else if (/name/i.test(message)) {
+        setProfileErrors({ name: message });
+      } else {
+        setProfileFormError(message);
+      }
     }
   };
 
   const handleCancelEdit = useCallback(() => {
     setTempUser(user);
+    setProfileErrors({});
+    setProfileFormError("");
     setEditMode(false);
   }, [user]);
 
@@ -172,7 +212,9 @@ const Profile = ({onUpdateProfile, onLogout }) => {
     } else if (passwordData.new.length < 8) {
       errors.new = "Password must be at least 8 characters";
     }
-    if (passwordData.new !== passwordData.confirm) {
+    if (!passwordData.confirm) {
+      errors.confirm = "Please confirm your new password";
+    } else if (passwordData.new !== passwordData.confirm) {
       errors.confirm = "Passwords do not match";
     }
     setPasswordErrors(errors);
@@ -182,6 +224,7 @@ const Profile = ({onUpdateProfile, onLogout }) => {
   // to change password
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
+    setPasswordFormError("");
     if (!validatePassword()) return;
 
     try {
@@ -194,11 +237,20 @@ const Profile = ({onUpdateProfile, onLogout }) => {
       setShowPasswordModal(false);
       setPasswordData({ current: "", new: "", confirm: "" });
       setPasswordErrors({});
+      setPasswordFormError("");
 
       // reset password visiblility
       setShowPassword({ current: false, new: false, confirm: false });
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to change password");
+      const message =
+        error.response?.data?.message || "Failed to change password";
+      if (/current password/i.test(message)) {
+        setPasswordErrors((prev) => ({ ...prev, current: message }));
+      } else if (/password invalid|too short/i.test(message)) {
+        setPasswordErrors((prev) => ({ ...prev, new: message }));
+      } else {
+        setPasswordFormError(message);
+      }
     }
   };
 
@@ -212,6 +264,7 @@ const Profile = ({onUpdateProfile, onLogout }) => {
       setShowPasswordModal(false);
       setPasswordData({ current: "", new: "", confirm: "" });
       setPasswordErrors({});
+      setPasswordFormError("");
 
       // reset password visiblility
       setShowPassword({ current: false, new: false, confirm: false });
@@ -220,18 +273,6 @@ const Profile = ({onUpdateProfile, onLogout }) => {
 
   return (
     <div className={profileStyles.container}>
-      <ToastContainer
-        position="top-right"
-        autoClose={2000}
-        hideProgressBar={false}
-        newestOnTop
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-      />
-
       <div className={profileStyles.mainContainer}>
         <div className={profileStyles.header}>
           <div className={profileStyles.avatar}>
@@ -265,34 +306,84 @@ const Profile = ({onUpdateProfile, onLogout }) => {
               </div>
 
               {editMode ? (
-                <div className=" space-y-4">
+                <form
+                  onSubmit={handleSaveProfile}
+                  noValidate
+                  className="space-y-4"
+                >
                   <div>
-                    <label className={profileStyles.label}>Full Name</label>
+                    <label
+                      htmlFor="profile-name"
+                      className={profileStyles.label}
+                    >
+                      Full Name
+                    </label>
                     <input
                       type="text"
+                      id="profile-name"
                       name="name"
                       value={tempUser.name}
                       onChange={handleInputChange}
-                      className={profileStyles.input}
+                      className={`${profileStyles.input} ${
+                        profileErrors.name ? "border-red-300" : ""
+                      }`}
                       disabled={loading}
+                      aria-invalid={Boolean(profileErrors.name)}
+                      aria-describedby={
+                        profileErrors.name ? "profile-name-error" : undefined
+                      }
                     />
+                    {profileErrors.name && (
+                      <p
+                        id="profile-name-error"
+                        className={profileStyles.errorText}
+                      >
+                        {profileErrors.name}
+                      </p>
+                    )}
                   </div>
 
                   <div>
-                    <label className={profileStyles.label}>Email Address</label>
+                    <label
+                      htmlFor="profile-email"
+                      className={profileStyles.label}
+                    >
+                      Email Address
+                    </label>
                     <input
                       type="email"
+                      id="profile-email"
                       name="email"
                       value={tempUser.email}
                       onChange={handleInputChange}
-                      className={profileStyles.input}
+                      className={`${profileStyles.input} ${
+                        profileErrors.email ? "border-red-300" : ""
+                      }`}
                       disabled={loading}
+                      aria-invalid={Boolean(profileErrors.email)}
+                      aria-describedby={
+                        profileErrors.email ? "profile-email-error" : undefined
+                      }
                     />
+                    {profileErrors.email && (
+                      <p
+                        id="profile-email-error"
+                        className={profileStyles.errorText}
+                      >
+                        {profileErrors.email}
+                      </p>
+                    )}
                   </div>
 
-                  <div className=" flex gap-3 pt-4">
+                  {profileFormError && (
+                    <p className={profileStyles.errorText} role="alert">
+                      {profileFormError}
+                    </p>
+                  )}
+
+                  <div className="flex gap-3 pt-4">
                     <button
-                      onClick={handleSaveProfile}
+                      type="submit"
                       className={profileStyles.buttonPrimary}
                       disabled={loading}
                     >
@@ -300,6 +391,7 @@ const Profile = ({onUpdateProfile, onLogout }) => {
                     </button>
 
                     <button
+                      type="button"
                       onClick={handleCancelEdit}
                       className={profileStyles.buttonSecondary}
                       disabled={loading}
@@ -307,7 +399,7 @@ const Profile = ({onUpdateProfile, onLogout }) => {
                       Cancel
                     </button>
                   </div>
-                </div>
+                </form>
               ) : (
                 <div className="space-y-4">
                   <div>
@@ -380,7 +472,11 @@ const Profile = ({onUpdateProfile, onLogout }) => {
             </button>
           </div>
 
-          <form onSubmit={handlePasswordSubmit} className="space-y-4 lg:-mx-20">
+          <form
+            onSubmit={handlePasswordSubmit}
+            className="space-y-4 lg:-mx-20"
+            noValidate
+          >
             <PasswordInput
               name="current"
               label="Current Password"
@@ -413,6 +509,12 @@ const Profile = ({onUpdateProfile, onLogout }) => {
               onChange={handlePasswordChange}
               disabled={loading}
             />
+
+            {passwordFormError && (
+              <p className={profileStyles.errorText} role="alert">
+                {passwordFormError}
+              </p>
+            )}
 
             <div className="flex gap-3 pt-4">
               <button

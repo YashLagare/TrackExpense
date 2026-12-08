@@ -42,13 +42,13 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
     }
     if (!email.trim()) {
       newErrors.email = "Email is required";
-    } else if (!/\S+@\S+\.\S+/.test(email)) {
+    } else if (!/\S+@\S+\.\S+/.test(email.trim())) {
       newErrors.email = "Email is invalid";
     }
     if (!password) {
       newErrors.password = "Password is required";
-    } else if (password.length < 6) {
-      newErrors.password = "Password must be at least 6 characters";
+    } else if (password.length < 8) {
+      newErrors.password = "Password must be at least 8 characters";
     }
 
     setErrors(newErrors);
@@ -65,7 +65,7 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
     try {
       const res = await axios.post(
         `${API_URL}/api/user/register`,
-        { name, email, password },
+        { name: name.trim(), email: email.trim(), password },
         { headers: { "Content-Type": "application/json" } },
       );
       const data = res.data || {};
@@ -106,7 +106,14 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
       if (err.response?.data?.errors) {
         setErrors(err.response.data.errors);
       } else if (err.response?.data?.message) {
-        setErrors({ api: err.response.data.message });
+        const message = err.response.data.message;
+        if (/email|user already present/i.test(message)) {
+          setErrors({ email: message });
+        } else if (/password/i.test(message)) {
+          setErrors({ password: message });
+        } else {
+          setErrors({ api: message });
+        }
       } else {
         setErrors({ api: err.message || "An unexpected error occurred" });
       }
@@ -136,7 +143,11 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
         </div>
 
         <div className={signupStyles.formContainer}>
-          {errors.api && <p className={signupStyles.apiError}>{errors.api}</p>}
+          {errors.api && (
+            <p className={signupStyles.apiError} role="alert">
+              {errors.api}
+            </p>
+          )}
 
           <form onSubmit={handleSubmit} noValidate>
             <div className=" mb-6">
@@ -151,16 +162,23 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
                   type="text"
                   id="name"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setErrors((prev) => ({ ...prev, name: "", api: "" }));
+                  }}
                   className={`${signupStyles.input} ${
                     errors.name ? "border-red-300" : "border-gray-200"
                   }`}
                   placeholder="John Doe"
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? "signup-name-error" : undefined}
                 />
               </div>
 
               {errors.name && (
-                <p className={signupStyles.fieldError}>{errors.name}</p>
+                <p id="signup-name-error" className={signupStyles.fieldError}>
+                  {errors.name}
+                </p>
               )}
             </div>
 
@@ -176,16 +194,23 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
                   type="email"
                   id="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setErrors((prev) => ({ ...prev, email: "", api: "" }));
+                  }}
                   className={`${signupStyles.input} ${
                     errors.email ? "border-red-300" : "border-gray-200"
                   }`}
                   placeholder="your@example.com"
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "signup-email-error" : undefined}
                 />
               </div>
 
               {errors.email && (
-                <p className={signupStyles.fieldError}>{errors.email}</p>
+                <p id="signup-email-error" className={signupStyles.fieldError}>
+                  {errors.email}
+                </p>
               )}
             </div>
 
@@ -201,11 +226,18 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
                   type={showPassword ? "text" : "password"}
                   id="password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setErrors((prev) => ({ ...prev, password: "", api: "" }));
+                  }}
                   className={`${signupStyles.passwordInput} ${
                     errors.password ? "border-red-300" : "border-gray-200"
                   }`}
                   placeholder="●●●●●●"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={
+                    errors.password ? "signup-password-error" : undefined
+                  }
                 />
 
                 <button
@@ -222,7 +254,9 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
               </div>
 
               {errors.password && (
-                <p className={signupStyles.fieldError}>{errors.password}</p>
+                <p id="signup-password-error" className={signupStyles.fieldError}>
+                  {errors.password}
+                </p>
               )}
             </div>
 

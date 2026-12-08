@@ -10,6 +10,7 @@ const Login = ({ onLogin, API_URL = import.meta.env.VITE_API_URL || "http://loca
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -35,13 +36,24 @@ const Login = ({ onLogin, API_URL = import.meta.env.VITE_API_URL || "http://loca
   // to login
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
+    const nextErrors = {};
+    if (!email.trim()) {
+      nextErrors.email = "Email is required";
+    } else if (!/\S+@\S+\.\S+/.test(email.trim())) {
+      nextErrors.email = "Email is invalid";
+    }
+    if (!password) nextErrors.password = "Password is required";
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
     setIsLoading(true);
     setError("");
 
     try {
       const res = await axios.post(
         `${API_URL}/api/user/login`,
-        { email, password },
+        { email: email.trim(), password },
         { headers: { "Content-Type": "application/json" } },
       );
       const data = res.data || {};
@@ -64,11 +76,11 @@ const Login = ({ onLogin, API_URL = import.meta.env.VITE_API_URL || "http://loca
           profile = await fetchProfile(token);
         } catch (fetchErr) {
           console.warn("Could not fetch profile after login token:", fetchErr);
-          profile = { email };
+          profile = { email: email.trim() };
         }
       }
 
-      if (!profile) profile = { email };
+      if (!profile) profile = { email: email.trim() };
       persistAuth(profile, token);
 
       if (typeof onLogin === "function") {
@@ -110,7 +122,7 @@ const Login = ({ onLogin, API_URL = import.meta.env.VITE_API_URL || "http://loca
 
         <div className={loginStyles.formContainer}>
           {error && (
-            <div className={loginStyles.errorContainer}>
+            <div className={loginStyles.errorContainer} role="alert">
               <div className={loginStyles.errorIcon}>
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -129,7 +141,7 @@ const Login = ({ onLogin, API_URL = import.meta.env.VITE_API_URL || "http://loca
             </div>
           )}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             <div className=" mb-6">
               <label htmlFor="email" className={loginStyles.label}>
                 Email Address
@@ -142,12 +154,26 @@ const Login = ({ onLogin, API_URL = import.meta.env.VITE_API_URL || "http://loca
                   type="email"
                   id="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={loginStyles.input}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setErrors((prev) => ({ ...prev, email: "" }));
+                    setError("");
+                  }}
+                  className={`${loginStyles.input} ${
+                    errors.email ? "border-red-300" : ""
+                  }`}
                   placeholder="your@example.com"
-                  required
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={
+                    errors.email ? "login-email-error" : undefined
+                  }
                 />
               </div>
+              {errors.email && (
+                <p id="login-email-error" className={loginStyles.fieldError}>
+                  {errors.email}
+                </p>
+              )}
             </div>
 
             <div className=" mb-6">
@@ -162,10 +188,19 @@ const Login = ({ onLogin, API_URL = import.meta.env.VITE_API_URL || "http://loca
                   type={showPassword ? "text" : "password"}
                   id="password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={loginStyles.passwordInput}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setErrors((prev) => ({ ...prev, password: "" }));
+                    setError("");
+                  }}
+                  className={`${loginStyles.passwordInput} ${
+                    errors.password ? "border-red-300" : ""
+                  }`}
                   placeholder="●●●●●●"
-                  required
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={
+                    errors.password ? "login-password-error" : undefined
+                  }
                 />
                 <button
                   type="button"
@@ -179,6 +214,11 @@ const Login = ({ onLogin, API_URL = import.meta.env.VITE_API_URL || "http://loca
                   )}
                 </button>
               </div>
+              {errors.password && (
+                <p id="login-password-error" className={loginStyles.fieldError}>
+                  {errors.password}
+                </p>
+              )}
             </div>
 
             <div className={loginStyles.checkboxContainer}>
@@ -188,7 +228,6 @@ const Login = ({ onLogin, API_URL = import.meta.env.VITE_API_URL || "http://loca
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
                 className={loginStyles.checkbox}
-                required
               />
               <label htmlFor="remember" className={loginStyles.checkboxLabel}>
                 Remember Me

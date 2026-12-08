@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import axios from "axios";
 import { Outlet } from "react-router-dom";
+import { ToastContainer } from "react-toastify";
 
 const API_BASE = `${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api`;
 const CATEGORY_ICONS = {
@@ -305,6 +306,17 @@ const Layout = ({ onLogout, user }) => {
 
   return (
     <div className={styles.layout.root}>
+      <ToastContainer
+        position="top-right"
+        autoClose={2000}
+        hideProgressBar={false}
+        newestOnTop
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+      />
       <Navbar user={user} onLogout={onLogout} />
       <Sidebar
         user={user}

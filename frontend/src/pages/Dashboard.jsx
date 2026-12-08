@@ -17,6 +17,7 @@ import {
   calculateData,
 } from "../components/Helpers";
 import axios from "axios";
+import { toast } from "react-toastify";
 import {
   ArrowDown,
   BarChart2,
@@ -389,6 +390,9 @@ const Dashboard = () => {
       }
       await refreshTransactions();
       await fetchDashboardOverview();
+      toast.success(
+        `${newTransaction.type === "income" ? "Income" : "Expense"} added successfully!`,
+      );
 
       setNewTransaction({
         date: new Date().toISOString().split("T")[0],
@@ -403,6 +407,7 @@ const Dashboard = () => {
         "Failed to add Transactions:",
         err?.response || err.message || err,
       );
+      throw err;
     } finally {
       setLoading(false);
     }

@@ -21,6 +21,7 @@ import {
   ReferenceLine,
 } from "recharts";
 import axios from "axios";
+import { toast } from "react-toastify";
 import { exportToExcel } from "../utils/exportUtils";
 import FinancialCard from "../components/FinancialCard";
 import TimeFrameSelector from "../components/TimeFrame";
@@ -275,11 +276,6 @@ const ExpensePage = () => {
       return response;
     } catch (err) {
       console.error(`${method} request error:`, err);
-      const serverMsg = err?.response?.data?.message;
-      alert(
-        serverMsg ||
-          `Server error while ${method === "post" ? "adding" : method === "put" ? "updating" : "deleting"} expense.`,
-      );
       throw err;
     } finally {
       setLoading(false);
@@ -290,66 +286,65 @@ const ExpensePage = () => {
   const handleAddTransaction = async () => {
     if (!newTransaction.description || !newTransaction.amount) return;
 
-    try {
-      // Convert date-only to ISO with client time before sending
-      const payload = {
-        description: newTransaction.description.trim(),
-        amount: parseFloat(newTransaction.amount),
-        category: newTransaction.category,
-        date: toIsoWithClientTime(newTransaction.date),
-      };
+    // Convert date-only to ISO with client time before sending
+    const payload = {
+      description: newTransaction.description.trim(),
+      amount: parseFloat(newTransaction.amount),
+      category: newTransaction.category,
+      date: toIsoWithClientTime(newTransaction.date),
+    };
 
-      await handleApiRequest("post", "/expense/add", payload);
+    await handleApiRequest("post", "/expense/add", payload);
+    toast.success("Expense added successfully!");
 
-      // If added date is outside the current visible range, switch view to that month
-      const addedDate = new Date(payload.date || newTransaction.date);
-      const addedDateInRange =
-        addedDate >= timeFrameRange.start && addedDate <= timeFrameRange.end;
+    // If added date is outside the current visible range, switch view to that month
+    const addedDate = new Date(payload.date || newTransaction.date);
+    const addedDateInRange =
+      addedDate >= timeFrameRange.start && addedDate <= timeFrameRange.end;
 
-      if (!addedDateInRange) {
-        setTimeFrame("monthly");
-        setSelectedMonth(
-          new Date(addedDate.getFullYear(), addedDate.getMonth(), 1),
-        );
-      }
-
-      setNewTransaction({
-        date: new Date().toISOString().split("T")[0],
-        description: "",
-        amount: "",
-        type: "expense",
-        category: "Food",
-      });
-      setShowModal(false);
-    } catch (err) {
-      // Error handled in handleApiRequest
+    if (!addedDateInRange) {
+      setTimeFrame("monthly");
+      setSelectedMonth(
+        new Date(addedDate.getFullYear(), addedDate.getMonth(), 1),
+      );
     }
+
+    setNewTransaction({
+      date: new Date().toISOString().split("T")[0],
+      description: "",
+      amount: "",
+      type: "expense",
+      category: "Food",
+    });
+    setShowModal(false);
   };
 
   // Edit expense -> PUT /expense/update/:id
   const handleEditTransaction = async () => {
     if (!editingId || !editForm.description || !editForm.amount) return;
 
-    try {
-      const payload = {
-        description: editForm.description.trim(),
-        amount: parseFloat(editForm.amount),
-        category: editForm.category,
-        date: toIsoWithClientTime(editForm.date),
-      };
+    const payload = {
+      description: editForm.description.trim(),
+      amount: parseFloat(editForm.amount),
+      category: editForm.category,
+      date: toIsoWithClientTime(editForm.date),
+    };
 
-      await handleApiRequest("put", `/expense/update/${editingId}`, payload);
-      setEditingId(null);
-    } catch (err) {
-      // Error handled in handleApiRequest
-    }
+    await handleApiRequest("put", `/expense/update/${editingId}`, payload);
+    setEditingId(null);
   };
 
   // Delete expense -> DELETE /expense/delete/:id
   const handleDeleteTransaction = async (id) => {
     if (!id || !window.confirm("Are you sure you want to delete this expense?"))
       return;
-    await handleApiRequest("delete", `/expense/delete/${id}`);
+    try {
+      await handleApiRequest("delete", `/expense/delete/${id}`);
+    } catch (err) {
+      alert(
+        err?.response?.data?.message || "Server error while deleting expense.",
+      );
+    }
   };
 
   // Export -> GET /expense/downloadexcel (server) with client fallback

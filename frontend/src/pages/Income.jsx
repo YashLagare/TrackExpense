@@ -22,6 +22,7 @@ import {
   ReferenceLine,
 } from "recharts";
 import axios from "axios";
+import { toast } from "react-toastify";
 import { exportToExcel } from "../utils/exportUtils";
 import AddTransactionModal from "../components/Add";
 import TransactionItem from "../components/TransactionItem";
@@ -365,6 +366,7 @@ const Income = () => {
       });
       await refreshTransactions();
       await fetchOverview(timeFrame ?? "monthly");
+      toast.success("Income added successfully!");
 
       setNewTransaction({
         date: new Date().toISOString().split("T")[0],
@@ -376,8 +378,7 @@ const Income = () => {
       setShowModal(false);
     } catch (err) {
       console.error("Add income error:", err);
-      const serverMsg = err?.response?.data?.message;
-      alert(serverMsg || "Server error while adding income.");
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -413,8 +414,7 @@ const Income = () => {
       setEditingId(null);
     } catch (err) {
       console.error("Update income error:", err);
-      const serverMsg = err?.response?.data?.message;
-      alert(serverMsg || "Server error while updating income.");
+      throw err;
     } finally {
       setLoading(false);
     }

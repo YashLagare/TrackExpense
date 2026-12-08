@@ -17,7 +17,11 @@ const TransactionItem = ({
   amountClass = "font-bold truncate block text-right",
   iconClass = "p-3 rounded-xl flex-shrink-0",
 }) => {
-  const [errors, setErrors] = useState({ description: "", amount: "" });
+  const [errors, setErrors] = useState({
+    description: "",
+    amount: "",
+    form: "",
+  });
 
   const classes = colorClasses[type];
   const sign = type === "income" ? "+" : "-";
@@ -37,7 +41,7 @@ const TransactionItem = ({
 
     if (amt === "") {
       nextErrors.amount = "Amount is required.";
-    } else if (Number(amt) <= 0) {
+    } else if (!Number.isFinite(Number(amt)) || Number(amt) <= 0) {
       nextErrors.amount = "Amount must be greater than 0.";
     }
 
@@ -45,10 +49,19 @@ const TransactionItem = ({
     return !nextErrors.description && !nextErrors.amount;
   };
 
-  const handleSaveClick = () => {
+  const handleSaveClick = async () => {
     if (validate()) {
-      setErrors({ description: "", amount: "" });
-      onSave();
+      setErrors({ description: "", amount: "", form: "" });
+      try {
+        await onSave();
+      } catch (error) {
+        setErrors((prev) => ({
+          ...prev,
+          form:
+            error?.response?.data?.message ||
+            "Unable to save changes. Please try again.",
+        }));
+      }
     }
   }; //to save the desc and amt
 
@@ -68,12 +81,20 @@ const TransactionItem = ({
             <>
               <input
                 type="text"
+                aria-label="Description"
                 value={editForm.description}
-                onChange={(e) =>
+                onChange={(e) => {
                   setEditForm((prev) => ({
                     ...prev,
                     description: e.target.value,
-                  }))
+                  }));
+                  setErrors((prev) => ({ ...prev, description: "", form: "" }));
+                }}
+                aria-invalid={Boolean(errors.description)}
+                aria-describedby={
+                  errors.description
+                    ? `desc-error-${transaction.id}`
+                    : undefined
                 }
                 className={transactionItemStyles.input(
                   !!errors.description,
@@ -102,15 +123,29 @@ const TransactionItem = ({
         </div>
       </div>
 
+      {isEditing && errors.form && (
+        <p className="text-sm text-red-600" role="alert">
+          {errors.form}
+        </p>
+      )}
+
       <div className={transactionItemStyles.actionsContainer}>
         <div className={transactionItemStyles.amountContainer}>
           {isEditing ? (
             <>
               <input
                 type="number"
+                aria-label="Amount"
                 value={editForm.amount}
-                onChange={(e) =>
-                  setEditForm((prev) => ({ ...prev, amount: e.target.value }))
+                min="0.01"
+                step="0.01"
+                onChange={(e) => {
+                  setEditForm((prev) => ({ ...prev, amount: e.target.value }));
+                  setErrors((prev) => ({ ...prev, amount: "", form: "" }));
+                }}
+                aria-invalid={Boolean(errors.amount)}
+                aria-describedby={
+                  errors.amount ? `amt-error-${transaction.id}` : undefined
                 }
                 className={transactionItemStyles.amountInput(
                   !!errors.amount,
@@ -152,7 +187,7 @@ const TransactionItem = ({
 
               <button
                 onClick={() => {
-                  setErrors({ description: "", amount: "" });
+                  setErrors({ description: "", amount: "", form: "" });
                   onCancel();
                 }}
                 className={transactionItemStyles.cancelButton}
@@ -172,7 +207,7 @@ const TransactionItem = ({
                     date: transaction.date ?? "",
                     type: transaction.type ?? "expense",
                   });
-                  setErrors({ description: "", amount: "" });
+                  setErrors({ description: "", amount: "", form: "" });
                   setEditingId(transaction.id);
                 }}
                 className={transactionItemStyles.editButton(classes)}
