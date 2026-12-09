@@ -3,13 +3,13 @@ import { signupStyles } from "../assets/dummyStyles";
 import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
+import { persistAuth } from "../utils/auth";
 
 const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000", onSignup }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
@@ -21,16 +21,6 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
       headers: { Authorization: `Bearer ${token}` },
     });
     return res.data;
-  };
-
-  const persistAuth = (profile, token) => {
-    const storage = rememberMe ? localStorage : sessionStorage;
-    try {
-      if (token) storage.setItem("token", token);
-      if (profile) storage.setItem("user", JSON.stringify(profile));
-    } catch (err) {
-      console.error("Storage Error:", err);
-    }
   };
 
   //   to validate that all fields are filled by user or not
@@ -89,15 +79,15 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
       }
 
       if (!profile) profile = { name, email };
-      persistAuth(profile, token);
       if (typeof onSignup === "function") {
         try {
-          onSignup(profile, rememberMe, token);
+          onSignup(profile, token);
         } catch (callErr) {
           console.warn("onSignup threw:", callErr);
           navigate("/");
         }
       } else {
+        persistAuth(profile, token);
         navigate("/");
       }
       setPassword("");
@@ -258,20 +248,6 @@ const Signup = ({ API_URL = import.meta.env.VITE_API_URL || "http://localhost:40
                   {errors.password}
                 </p>
               )}
-            </div>
-
-            <div className={signupStyles.checkboxContainer}>
-              <input
-                type="checkbox"
-                id="remember"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className={signupStyles.checkbox}
-              />
-
-              <label htmlFor="remember" className={signupStyles.checkboxLabel}>
-                Remember Me
-              </label>
             </div>
 
             <button

@@ -14,6 +14,11 @@ import axios from "axios";
 import Income from "./pages/Income";
 import Expense from "./pages/Expense";
 import Profile from "./pages/Profile";
+import {
+  clearAuth as clearStoredAuth,
+  getAuthToken,
+  persistAuth as persistStoredAuth,
+} from "./utils/auth";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
@@ -25,9 +30,7 @@ const getTransactionsFromStorage = () => {
 
 // to protect the routes
 const ProtectedRoute = ({ user, children }) => {
-  const localToken = localStorage.getItem("token");
-  const sessionToken = sessionStorage.getItem("token");
-  const hasToken = localToken || sessionToken;
+  const hasToken = getAuthToken();
 
   if (!user || !hasToken) {
     return <Navigate to="/login" replace />;
@@ -47,27 +50,15 @@ const ScrollToTop = () => {
 
 const App = () => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
 
   // to save the token
-  const persistAuth = (userObj, tokenStr, remember = false) => {
+  const persistAuth = (userObj, tokenStr) => {
     try {
-      if (remember) {
-        if (userObj) localStorage.setItem("user", JSON.stringify(userObj));
-        if (tokenStr) localStorage.setItem("token", tokenStr);
-        sessionStorage.removeItem("user");
-        sessionStorage.removeItem("token");
-      } else {
-        if (userObj) sessionStorage.setItem("user", JSON.stringify(userObj));
-        if (tokenStr) sessionStorage.setItem("token", tokenStr);
-        localStorage.removeItem("user");
-        localStorage.removeItem("token");
-      }
+      persistStoredAuth(userObj, tokenStr);
       setUser(userObj || null);
-      setToken(tokenStr || null);
     } catch (err) {
       console.error("persistAuth error:", err);
     }
@@ -75,63 +66,43 @@ const App = () => {
 
   const clearAuth = () => {
     try {
-      localStorage.removeItem("user");
-      localStorage.removeItem("token");
-      sessionStorage.removeItem("user");
-      sessionStorage.removeItem("token");
+      clearStoredAuth();
     } catch (err) {
       console.error("clearAuth error:", err);
     }
     setUser(null);
-    setToken(null);
   };
 
   // to update user data both in state and storage
   const updateUserData = (updatedUser) => {
     setUser(updatedUser);
 
-    const localToken = localStorage.getItem("token");
-    const sessionToken = sessionStorage.getItem("token");
-
-    if (localToken) {
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-    } else if (sessionToken) {
-      sessionStorage.setItem("user", JSON.stringify(updatedUser));
-    }
+    sessionStorage.setItem("user", JSON.stringify(updatedUser));
   };
 
   // try to load user with token when mounted
   useEffect(() => {
     (async () => {
       try {
-        const localUserRaw = localStorage.getItem("user");
-        const sessionUserRaw = sessionStorage.getItem("user");
-        const localToken = localStorage.getItem("token");
-        const sessionToken = sessionStorage.getItem("token");
-
-        const storedUser = localUserRaw
-          ? JSON.parse(localUserRaw)
-          : sessionUserRaw
-            ? JSON.parse(sessionUserRaw)
-            : null;
-
-        const storedToken = localToken || sessionToken || null;
-        const tokenFromLocal = !!localToken;
-
-        if (storedUser) {
-          setUser(storedUser);
-          setToken(storedToken);
-          setIsLoading(false);
-          return;
-        }
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        const storedToken = getAuthToken();
+        const storedUserRaw = sessionStorage.getItem("user");
+        const storedUser = storedUserRaw ? JSON.parse(storedUserRaw) : null;
 
         if (storedToken) {
+          if (storedUser) setUser(storedUser);
+        }
+
+        if (!storedToken) {
+          clearStoredAuth();
+        } else if (!storedUser) {
           try {
             const res = await axios.get(`${API_URL}/api/user/me`, {
               headers: { Authorization: `Bearer ${storedToken}` },
             });
-            const profile = res.data;
-            persistAuth(profile, storedToken, tokenFromLocal);
+            const profile = res.data.user || res.data;
+            persistAuth(profile, storedToken);
           } catch (fetchErr) {
             console.warn(
               "Could not fetch profile with the stored token:",
@@ -162,13 +133,13 @@ const App = () => {
     }
   }, [transactions]);
 
-  const handleLogin = (userData, remember = false, tokenFromApi = null) => {
-    persistAuth(userData, tokenFromApi, remember);
+  const handleLogin = (userData, tokenFromApi = null) => {
+    persistAuth(userData, tokenFromApi);
     navigate("/");
   };
 
-  const handleSignup = (userData, remember = false, tokenFromApi = null) => {
-    persistAuth(userData, tokenFromApi, remember);
+  const handleSignup = (userData, tokenFromApi = null) => {
+    persistAuth(userData, tokenFromApi);
     navigate("/");
   };
 

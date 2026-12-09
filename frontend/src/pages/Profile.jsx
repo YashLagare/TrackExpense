@@ -5,6 +5,7 @@ import { Eye, EyeOff, Lock, User, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { getAuthToken } from "../utils/auth";
 
 const BASE_URL = `${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api`;
 
@@ -84,8 +85,6 @@ const Profile = ({ onUpdateProfile, onLogout }) => {
   const [profileFormError, setProfileFormError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const getAuthToken = useCallback(() => localStorage.getItem("token"), []);
-
   // API request
   const handleApiRequest = useCallback(
     async (method, endpoint, data = null) => {
@@ -115,7 +114,7 @@ const Profile = ({ onUpdateProfile, onLogout }) => {
         setLoading(false);
       }
     },
-    [getAuthToken, navigate],
+    [navigate],
   );
 
   // to fetch current user

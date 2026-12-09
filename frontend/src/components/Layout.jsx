@@ -25,6 +25,7 @@ import {
 import axios from "axios";
 import { Outlet } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
+import { getAuthHeaders } from "../utils/auth";
 
 const API_BASE = `${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api`;
 const CATEGORY_ICONS = {
@@ -84,8 +85,7 @@ const Layout = ({ onLogout, user }) => {
   const fetchTransactions = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem("token");
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = getAuthHeaders();
 
       const [incomeRes, expenseRes] = await Promise.all([
         axios.get(`${API_BASE}/income/get`, { headers }),
@@ -128,8 +128,7 @@ const Layout = ({ onLogout, user }) => {
   //to add transaction either income or expense
   const addTransaction = async (transaction) => {
     try {
-      const token = localStorage.getItem("token");
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = getAuthHeaders();
       const endpoint =
         transaction.type === "income" ? "income/add" : "expense/add";
       await axios.post(`${API_BASE}/${endpoint}`, transaction, { headers });
@@ -147,8 +146,7 @@ const Layout = ({ onLogout, user }) => {
   //to update any transaction
   const editTransaction = async (id, transaction) => {
     try {
-      const token = localStorage.getItem("token");
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = getAuthHeaders();
       const endpoint =
         transaction.type === "income" ? "income/update" : "expense/update";
       await axios.put(`${API_BASE}/${endpoint}/${id}`, transaction, {
@@ -168,8 +166,7 @@ const Layout = ({ onLogout, user }) => {
   //to delete a transaction
   const deleteTransaction = async (id, type) => {
     try {
-      const token = localStorage.getItem("token");
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = getAuthHeaders();
       const endpoint = type === "income" ? "income/delete" : "expense/delete";
       await axios.delete(`${API_BASE}/${endpoint}/${id}`, { headers });
       await fetchTransactions();
@@ -320,6 +317,7 @@ const Layout = ({ onLogout, user }) => {
       <Navbar user={user} onLogout={onLogout} />
       <Sidebar
         user={user}
+        onLogout={onLogout}
         isCollapsed={sidebarCollapsed}
         setIsCollapsed={setSidebarCollapsed}
       />

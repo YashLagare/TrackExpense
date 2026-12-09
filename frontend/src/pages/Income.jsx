@@ -31,6 +31,7 @@ import FinancialCard from "../components/FinancialCard";
 import { getTimeFrameRange, generateChartPoints } from "../components/Helpers";
 import { INCOME_COLORS, CATEGORY_ICONS_Inc } from "../assets/color";
 import { incomeStyles as styles } from "../assets/dummyStyles";
+import { getAuthHeaders } from "../utils/auth";
 
 const API_BASE = `${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api`;
 
@@ -203,12 +204,6 @@ const Income = () => {
     date: new Date().toISOString().split("T")[0],
   });
 
-  //to get the token from localstorage
-  const getAuthHeaders = useCallback(() => {
-    const token = localStorage.getItem("token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  }, []);
-
   const timeFrameRange = useMemo(
     () => getTimeFrameRange(timeFrame, null),
     [timeFrame],
@@ -310,7 +305,7 @@ const Income = () => {
         console.error("Failed to fetch overview:", err);
       }
     },
-    [timeFrame, getAuthHeaders],
+    [timeFrame],
   );
 
   useEffect(() => {
@@ -384,7 +379,6 @@ const Income = () => {
     }
   }, [
     newTransaction,
-    getAuthHeaders,
     refreshTransactions,
     fetchOverview,
     timeFrame,
@@ -421,7 +415,6 @@ const Income = () => {
   }, [
     editingId,
     editForm,
-    getAuthHeaders,
     refreshTransactions,
     fetchOverview,
     timeFrame,
@@ -450,7 +443,7 @@ const Income = () => {
         setLoading(false);
       }
     },
-    [getAuthHeaders, refreshTransactions, fetchOverview, timeFrame],
+    [refreshTransactions, fetchOverview, timeFrame],
   );
 
   //to download the excel sheet
@@ -495,7 +488,7 @@ const Income = () => {
         alert("Failed to export data.");
       }
     }
-  }, [getAuthHeaders, filteredTransactions]);
+  }, [filteredTransactions]);
 
   //rest is the UI part
   return (

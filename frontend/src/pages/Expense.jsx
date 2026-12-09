@@ -30,6 +30,7 @@ import AddTransactionModal from "../components/Add";
 import { getTimeFrameRange, generateChartPoints } from "../components/Helpers";
 import { CATEGORY_ICONS } from "../assets/color";
 import { expensePageStyles as styles } from "../assets/dummyStyles";
+import { getAuthHeaders } from "../utils/auth";
 
 const API_BASE = `${import.meta.env.VITE_API_URL || "http://localhost:4000"}/api`;
 
@@ -96,12 +97,6 @@ const ExpensePage = () => {
     range: "monthly",
   });
 
-  // Auth headers helper
-  const getAuthHeaders = useCallback(() => {
-    const token = localStorage.getItem("token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  }, []);
-
   // Fetch overview (GET /expense/overview?range=...)
   const fetchOverview = useCallback(
     async (range = timeFrame ?? "monthly") => {
@@ -122,7 +117,7 @@ const ExpensePage = () => {
         console.error("Failed to fetch expense overview:", err);
       }
     },
-    [timeFrame, getAuthHeaders],
+    [timeFrame],
   );
 
   // Initial load
