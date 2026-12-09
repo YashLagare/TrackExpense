@@ -8,6 +8,7 @@ A full-stack MERN (MongoDB, Express, React, Node.js) web application for trackin
 
 - **Authentication & Security**
   - User registration and login with password hashing (`bcryptjs`) and JWT authentication (`24h` token expiry).
+  - Auth tokens are stored in the current browser session; there is no "Remember Me" option.
   - Protected routes on both frontend and backend.
   - Profile management (update name/email) and secure password change.
 - **Dashboard Overview**
@@ -16,6 +17,7 @@ A full-stack MERN (MongoDB, Express, React, Node.js) web application for trackin
   - Recent transactions feed combining income and expenses.
 - **Income & Expense Management**
   - Full CRUD (Create, Read, Update, Delete) for both income and expense entries.
+  - New expenses are rejected when they exceed the available balance (recorded income minus existing expenses).
   - Time-frame filtering (`daily`, `weekly`, `monthly`, `yearly`) with aggregated totals and averages.
   - One-click Excel (`.xlsx`) export for income and expense records.
 - **Responsive UI**
@@ -68,7 +70,7 @@ TrackExpense/
 │   │   ├── assets/                # Styles, colors, logos
 │   │   ├── components/            # Layout, Navbar, Sidebar, Login, Signup, etc.
 │   │   ├── pages/                 # Dashboard, Income, Expense, Profile
-│   │   ├── utils/                 # Client-side Excel export helper
+│   │   ├── utils/                 # Auth storage and client-side Excel export helpers
 │   │   ├── App.jsx
 │   │   └── main.jsx
 │   ├── .env.example
